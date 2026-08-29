@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book Catalog Analysis</title>
+    <style>
+      :root {
+        --bg: #0f1419;
+        --panel: #1a222c;
+        --panel-2: #222c38;
+        --border: #2e3a48;
+        --text: #e8eef4;
+        --muted: #8b9aab;
+        --accent: #e8b86d;
+        --danger: #e06c75;
+        --ok: #7fd19a;
+        --chip: #2a3542;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        padding: 1.5rem 2rem 1rem;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        align-items: flex-end;
+      }
+      header h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.35rem;
+        font-weight: 600;
+      }
+      header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+      header a {
+        color: var(--accent);
+        text-decoration: none;
+        font-size: 0.9rem;
+        border: 1px solid var(--border);
+        padding: 0.4rem 0.75rem;
+        border-radius: 6px;
+        background: var(--panel);
+      }
+      header a:hover { background: var(--panel-2); }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 0.75rem;
+        padding: 1rem 2rem;
+      }
+      .stat {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.85rem 1rem;
+      }
+      .stat .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+      .stat .value { font-size: 1.4rem; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
+      .stat .value.danger { color: var(--danger); }
+      .stat .value.ok { color: var(--ok); }
+      main { padding: 0 2rem 2rem; display: grid; gap: 1.5rem; }
+      h2 { margin: 0 0 0.75rem; font-size: 1.05rem; font-weight: 600; }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      th, td {
+        text-align: left;
+        padding: 0.7rem 0.85rem;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.9rem;
+      }
+      th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+      td.num { font-variant-numeric: tabular-nums; }
+      tr.body-row { cursor: pointer; }
+      tr.body-row:hover { background: var(--panel-2); }
+      tr.detail-row td { background: #141b22; color: var(--muted); font-size: 0.85rem; }
+      .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+      .chip {
+        background: var(--chip);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0.1rem 0.55rem;
+        font-size: 0.75rem;
+        color: var(--accent);
+      }
+      .hidden { display: none; }
+      .note { color: var(--muted); margin: 0 0 0.75rem; }
+      .empty { color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Book Catalog Analysis</h1>
+        <p>
+          {{ report.summary.count }} books from <code>{{ report.input.source }}</code>
+          · {{ report.input.pages_fetched }} pages
+          · {{ report.input.skipped_rows }} skipped
+          {% if report.input.fallback_reason %} · fallback used{% endif %}
+        </p>
+      </div>
+      <a href="/report.md">Download Markdown</a>
+    </header>
+    <section class="stats">
+      <div class="stat">
+        <div class="label">Books</div>
+        <div class="value">{{ report.summary.count }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Mean price</div>
+        <div class="value">{% if report.summary.mean_price is not none %}£{{ "%.2f"|format(report.summary.mean_price) }}{% else %}—{% endif %}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Median price</div>
+        <div class="value">{% if report.summary.median_price is not none %}£{{ "%.2f"|format(report.summary.median_price) }}{% else %}—{% endif %}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Mean rating</div>
+        <div class="value ok">{% if report.summary.mean_rating is not none %}{{ "%.2f"|format(report.summary.mean_rating) }}{% else %}—{% endif %}</div>
+      </div>
+      <div class="stat">
+        <div class="label">In stock</div>
+        <div class="value">{% if report.summary.in_stock_rate is not none %}{{ "%.1f"|format(report.summary.in_stock_rate * 100) }}%{% else %}—{% endif %}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Anomalies</div>
+        <div class="value danger">{{ report.summary.anomaly_count }}</div>
+      </div>
+    </section>
+    <main>
+      <section>
+        <h2>Category trends</h2>
+        {% if report.category_trends %}
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Books</th>
+              <th>Mean price</th>
+              <th>Mean rating</th>
+              <th>In stock</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in report.category_trends %}
+            <tr>
+              <td>{{ item.category }}</td>
+              <td class="num">{{ item.count }}</td>
+              <td class="num">£{{ "%.2f"|format(item.mean_price) }}</td>
+              <td class="num">{{ "%.2f"|format(item.mean_rating) }}</td>
+              <td class="num">{{ "%.1f"|format(item.in_stock_rate * 100) }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="empty">No category trends to report.</p>
+        {% endif %}
+      </section>
+      <section>
+        <h2>Anomalies</h2>
+        {% if report.summary.anomaly_note %}
+        <p class="note">{{ report.summary.anomaly_note }}</p>
+        {% endif %}
+        {% if report.anomalies %}
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Kind</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Category</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in report.anomalies %}
+            <tr class="body-row" data-target="detail-{{ loop.index }}">
+              <td>{{ item.title }}</td>
+              <td>
+                <div class="chips"><span class="chip">{{ item.kind }}</span></div>
+              </td>
+              <td class="num">£{{ "%.2f"|format(item.price) }}</td>
+              <td class="num">{% if item.stock_count is not none %}{{ item.stock_count }}{% else %}—{% endif %}</td>
+              <td>{{ item.category }}</td>
+            </tr>
+            <tr class="detail-row hidden" id="detail-{{ loop.index }}">
+              <td colspan="5">{{ item.explanation }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="empty">No anomalies were flagged.</p>
+        {% endif %}
+      </section>
+    </main>
+    <script>
+      document.querySelectorAll("tr.body-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          const detail = document.getElementById(row.dataset.target);
+          if (detail) detail.classList.toggle("hidden");
+        });
+      });
+    </script>
+  </body>
+</html>
